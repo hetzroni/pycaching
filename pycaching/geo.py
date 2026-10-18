@@ -153,7 +153,7 @@ class Point(geopy.Point):
         lat = geopy.format.format_degrees(abs(self.latitude), fmt, geopy.format.UNICODE_SYMBOLS)
         lon = geopy.format.format_degrees(abs(self.longitude), fmt, geopy.format.UNICODE_SYMBOLS)
 
-        return "{} {}, {} {}".format(hemisphere_lat, lat, hemisphere_lon, lon)
+        return "{} {} {} {}".format(hemisphere_lat, lat, hemisphere_lon, lon)
 
 
 class Area:
