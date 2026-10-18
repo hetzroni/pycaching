@@ -94,6 +94,27 @@ def parse_date(raw):
     raise errors.ValueError("Unknown date format - '{}'.".format(raw))
 
 
+def parse_time(raw):
+    """Return a parsed time."""
+    raw = re.sub(r"\b([ap])\.m\.", r"\1m", raw.strip(), flags=re.IGNORECASE)
+    patterns = (
+        "%I:%M %p",
+        "%H:%M",
+        "%I:%M:%S %p",
+        "%H:%M:%S",
+        "%I.%M %p",
+        "%H.%M",
+    )
+
+    for pattern in patterns:
+        try:
+            return datetime.strptime(raw, pattern).time()
+        except ValueError:
+            pass
+
+    raise errors.ValueError("Unknown time format - '{}'.".format(raw))
+
+
 def format_date(date, user_date_format):
     """Format a date according to user_date_format."""
     # parse user format

@@ -13,7 +13,7 @@ from pycaching.geo import Point
 from pycaching.log import Log
 from pycaching.log import Type as LogType
 from pycaching.trackable import Trackable
-from pycaching.util import deprecated, lazy_loaded, parse_date, rot13
+from pycaching.util import deprecated, lazy_loaded, parse_date, parse_time, rot13
 
 # prefix _type() function to avoid collisions with cache type
 _type = type
@@ -186,6 +186,8 @@ class Cache(object):
             "terrain",
             "author",
             "hidden",
+            "start_time",
+            "end_time",
             "attributes",
             "summary",
             "description",
@@ -526,6 +528,44 @@ class Cache(object):
         self._hidden = hidden
 
     @property
+    @lazy_loaded
+    def start_time(self):
+        """The event start time, or :code:`None` if not an event.
+
+        :setter: Set an event start time. If :class:`str` is passed, then :meth:`.util.parse_time`
+            is used and its return value is stored as a time.
+        :type: :class:`datetime.time` or :code:`None`
+        """
+        return self._start_time
+
+    @start_time.setter
+    def start_time(self, start_time):
+        if isinstance(start_time, str):
+            start_time = parse_time(start_time) if start_time.strip() else None
+        elif start_time is not None and not isinstance(start_time, datetime.time):
+            raise errors.ValueError("Passed object is not datetime.time instance nor string containing a time.")
+        self._start_time = start_time
+
+    @property
+    @lazy_loaded
+    def end_time(self):
+        """The event end time, or :code:`None` if not an event.
+
+        :setter: Set an event end time. If :class:`str` is passed, then :meth:`.util.parse_time`
+            is used and its return value is stored as a time.
+        :type: :class:`datetime.time` or :code:`None`
+        """
+        return self._end_time
+
+    @end_time.setter
+    def end_time(self, end_time):
+        if isinstance(end_time, str):
+            end_time = parse_time(end_time) if end_time.strip() else None
+        elif end_time is not None and not isinstance(end_time, datetime.time):
+            raise errors.ValueError("Passed object is not datetime.time instance nor string containing a time.")
+        self._end_time = end_time
+
+    @property
     def visited(self):
         """The cache log date (filled by function geocaching.my_logs() if cache is created there)
 
@@ -801,6 +841,12 @@ class Cache(object):
 
         hidden = cache_details.find("div", "minorCacheDetails").find_all("div")[1].text
         self.hidden = parse_date(hidden.split(":")[-1])
+
+        mcd3 = cache_details.find(id="mcd3")
+        self.start_time = mcd3.text.partition(":")[2].strip() if mcd3 else None
+
+        mcd4 = cache_details.find(id="mcd4")
+        self.end_time = mcd4.text.partition(":")[2].strip() if mcd4 else None
 
         self.location = Point.from_string(root.find(id="uxLatLon").text)
 
