@@ -83,6 +83,7 @@ def parse_date(raw):
         "%d.%b.%Y",
         "%b/%d/%Y",
         "%d %b %y",
+        "%A, %B %d, %Y",
     )
 
     for pattern in patterns:
