@@ -563,12 +563,32 @@ class Geocaching(object):
                 },
             )
 
-    def my_finds(self, limit=float("inf")):
+    def my_finds(
+        self,
+        limit=float("inf"),
+        per_query: int = 1000,
+        on_page: Optional[Callable[[int, int], None]] = None,
+    ):
         """Get an iterable of the logged-in user's finds.
 
         :param limit: The maximum number of results to return (default: infinity).
+        :param per_query: The number of caches to request in each query (default: ``1000``).
+        :param on_page: Optional callback invoked after each fetched page with
+            ``(page_count, total)``.
         """
-        return self.my_logs(LogType.found_it, limit)
+        if not self._logged_username:
+            self._logged_username = self.get_logged_user()
+        return self.advanced_search(
+            {
+                "fb": self._logged_username,
+                "sa": "1",
+                "sort": SortOrder.found_date.value,
+                "asc": "false",
+            },
+            limit=limit,
+            per_query=per_query,
+            on_page=on_page,
+        )
 
     def my_dnfs(self, limit=float("inf")):
         """Get an iterable of the logged-in user's DNFs.
