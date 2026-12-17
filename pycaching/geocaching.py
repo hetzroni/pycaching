@@ -517,28 +517,48 @@ class Geocaching(object):
             if isinstance(log_type, LogType):
                 log_type = log_type.value
             url += "?lt={lt}".format(lt=log_type)
-        cache_table = self._request(url).find(class_="Table")
-        if cache_table is None:  # no logs on the account
-            return
-        cache_table = cache_table.tbody
 
+        page = self._request(url)
         yielded = 0
-        for row in cache_table.find_all("tr"):
+        while page is not None and yielded < limit:
+            cache_table = page.find(class_="Table")
+            if cache_table is None or cache_table.tbody is None:  # no logs on the account
+                return
+
+            for row in cache_table.tbody.find_all("tr"):
+                if yielded >= limit:
+                    return
+
+                link = row.find(class_="ImageLink")["href"]
+
+                # This line extracts a GC code from the cache URL
+                # Example: https://www.geocaching.com/geocache/GC12345 -> GC12345
+                wp = link.split("/")[4]
+
+                current_cache = self.get_cache(wp)
+                date = row.find_all("td")[2].text.strip()
+                current_cache.visited = date
+
+                yield current_cache
+                yielded += 1
+
             if yielded >= limit:
-                break
+                return
 
-            link = row.find(class_="ImageLink")["href"]
+            next_link = page.find("a", href=re.compile(r"pgrTop\$ctl08"))
+            if next_link is None:
+                return
 
-            # This line extracts a GC code from the cache URL
-            # Example: https://www.geocaching.com/geocache/GC12345 -> GC12345
-            wp = link.split("/")[4]
-
-            current_cache = self.get_cache(wp)
-            date = row.find_all("td")[2].text.strip()
-            current_cache.visited = date
-
-            yield current_cache
-            yielded += 1
+            page = self._request(
+                url,
+                method="POST",
+                data={
+                    "__EVENTTARGET": "ctl00$ContentBody$pgrTop$ctl08",
+                    "__EVENTARGUMENT": "",
+                    "__VIEWSTATE": page.find("input", id="__VIEWSTATE")["value"],
+                    "__VIEWSTATEGENERATOR": page.find("input", id="__VIEWSTATEGENERATOR")["value"],
+                },
+            )
 
     def my_finds(self, limit=float("inf")):
         """Get an iterable of the logged-in user's finds.
