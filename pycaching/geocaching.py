@@ -7,7 +7,7 @@ import logging
 import re
 import subprocess
 from os import path
-from typing import Generator, Optional, Union
+from typing import Callable, Generator, Optional, Union
 from urllib.parse import urljoin
 
 import bs4
@@ -389,6 +389,7 @@ class Geocaching(object):
         limit: int = float("inf"),
         per_query: int = 200,
         wait_sleep: bool = True,
+        on_page: Optional[Callable[[int, int], None]] = None,
     ) -> Generator[Optional[Cache], None, None]:
         """Perform an advanced search for geocaches with specific search criteria.
 
@@ -406,24 +407,20 @@ class Geocaching(object):
         :param wait_sleep: In case of rate limits exceeding, wait appropriate time
             if set to :code:`True`, otherwise just yield :code:`None`.
             Defaults to :code:`True`.
+        :param on_page: Optional callback invoked after each fetched page with
+            ``(page_count, total)``.
         :return: A generator that yields :class:`.Cache` objects.
         """
 
         if limit <= 0:
             return
 
-        take_amount = min(limit, per_query)
-
         params = options.copy()
-        params.update(
-            {
-                "take": take_amount,
-                "skip": 0,
-            }
-        )
 
         total, offset = None, 0
         while (offset < limit) and ((total is None) or (offset < total)):
+            take_amount = min(limit - offset, per_query)
+            params["take"] = take_amount
             params["skip"] = offset
 
             try:
@@ -435,11 +432,17 @@ class Geocaching(object):
                     yield None
                 continue
 
-            for record in resp["results"]:
+            results = resp["results"]
+            total = resp["total"]
+            if on_page is not None:
+                on_page(len(results), total)
+
+            for record in results:
                 yield Cache._from_api_record(self, record)
 
-            total = resp["total"]
-            offset += take_amount
+            if not results:
+                break
+            offset += len(results)
 
     # add some shortcuts ------------------------------------------------------
 
